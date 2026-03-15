@@ -1,0 +1,57 @@
+Vou rever todos os ficheiros existentes e construir uma versão intercalar coesa e testável.Tenho tudo o que preciso. Os ficheiros já estão bem estruturados — vou agora integrá-los numa versão intercalar limpa, coesa e testável, corrigindo alguns problemas (nomes de queues de resposta muito curtos, `reply_q[16]` insuficiente, `handle_lapu` com unlock/lock incorrectos, etc.).Zero erros, zero warnings. Copiar tudo para outputs:Compilação limpa — zero erros, zero warnings. Aqui está o resumo completo da versão intercalar:
+
+---
+
+### Ficheiros entregues
+
+| Ficheiro | Papel |
+|---|---|
+| `sca_proto.h` | Constantes, estruturas e protocolo partilhados |
+| `SCAser.c` | Servidor central (2 threads) |
+| `SCActl.c` | Controlador de porta (2 threads) |
+| `cmd.c` | Interpretador de comandos (`main` + `cmd_loop`) |
+| `comando_ges.c` | Comandos SCAges + socket + `monitor()` |
+| `Makefile` | Compilação e arranque rápido |
+
+---
+
+### Como compilar e testar
+
+```bash
+make                 # compila SCAges, SCAser, SCActl
+
+# janela 1
+./SCAser
+
+# janela 2
+./SCActl 1
+
+# janela 3
+./SCAges
+```
+
+**Sessão de teste típica no SCAges:**
+```
+SCAges>> nuti 1 Alice 1234
+SCAges>> nuti 2 Bob 5678
+SCAges>> apu 1 1 2        # Alice tem acesso às portas 1 e 2
+SCAges>> apu 2 1          # Bob só tem acesso à porta 1
+SCAges>> luti 0           # lista todos
+SCAges>> mcu 1 4321       # altera código da Alice
+```
+
+**No SCActl (porta 1):**
+```
+Porta 1 [N] código: 1234   → [SERVIDOR] acesso concedido
+Porta 1 [N] código: 1234   → [CACHE]    acesso concedido  (2ª vez)
+Porta 1 [N] código: 9999   → [CODX]     acesso concedido  (código especial)
+Porta 1 [N] código: 0000   → [SERVIDOR] acesso negado
+```
+
+---
+
+### Requisitos intercalares cumpridos
+
+**Comunicação SCAges ↔ SCAser** — todos os 6 comandos pedidos: `nuti`, `luti`, `euti`, `mcu`, `apu`, `rpu`, mais `tser`, `cep`, `mep`, `acp`, `tctl`. Dados mantidos em memória.
+
+**Comunicação SCActl ↔ SCAser** — validação via queue POSIX com resposta síncrona (timeout 3 s); cache local de CMAX=5 códigos; código especial `9999` sempre aceite; modo isolado quando o servidor não responde; registo de acessos enviado de forma assíncrona.
